@@ -66,6 +66,24 @@ describe("archiver", function () {
         });
         assert.propertyVal(prefix2, "name", "entry.txt");
       });
+      it("should resolve dot segments so an entry name cannot escape the archive root", function () {
+        var cases = {
+          "a/../../outside.txt": "outside.txt",
+          "x/../../y": "y",
+          "a/b/../c.txt": "a/c.txt",
+          "./a/./b.txt": "a/b.txt",
+          "../../control.txt": "control.txt",
+          "a\\..\\..\\x.txt": "x.txt",
+          "C:\\x.txt": "x.txt",
+          "\\\\server\\share\\x.txt": "server/share/x.txt",
+          "/etc/passwd": "etc/passwd",
+          "dir/../sub/": "sub/",
+        };
+        Object.keys(cases).forEach(function (name) {
+          var entry = archive._normalizeEntryData({ name: name });
+          assert.propertyVal(entry, "name", cases[name], name);
+        });
+      });
       it("should support special bits on unix", function () {
         if (!win32) {
           var mode = archive._normalizeEntryData({
@@ -405,6 +423,43 @@ describe("archiver", function () {
           archive.file("test/fixtures/test-missing.txt");
         archive.finalize();
       });
+    });
+  });
+  describe("#symlink entry names", function () {
+    var entries = {};
+    before(function (done) {
+      var archive = new JsonArchive();
+      var testStream = new WriteStream("tmp/symlink-names.json");
+      testStream.on("close", function () {
+        readJSON("tmp/symlink-names.json").forEach(function (entry) {
+          entries[entry.name] = entry;
+        });
+        done();
+      });
+      archive.pipe(testStream);
+      archive
+        .symlink("../link.txt", "/etc/passwd")
+        .symlink("a/../../b/link-to-file", "../file-a")
+        .finalize();
+    });
+    it("should sanitize the entry name like any other entry", () => {
+      assert.deepEqual(Object.keys(entries).sort(), [
+        "b/link-to-file",
+        "link.txt",
+      ]);
+    });
+    it("should refuse a name that resolves to the archive root", function () {
+      var archive = new JsonArchive();
+      var errors = [];
+      archive.on("error", function (err) {
+        errors.push(err.code);
+      });
+      archive.symlink("a/..", "target");
+      assert.deepEqual(errors, ["SYMLINKFILEPATHREQUIRED"]);
+    });
+    it("should keep the link target as given", () => {
+      assert.propertyVal(entries["link.txt"], "linkname", "/etc/passwd");
+      assert.propertyVal(entries["b/link-to-file"], "linkname", "../file-a");
     });
   });
   describe("#symlink", function () {
