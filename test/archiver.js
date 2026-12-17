@@ -66,6 +66,25 @@ describe("archiver", function () {
         });
         assert.propertyVal(prefix2, "name", "entry.txt");
       });
+      it("should only strip a single ASCII drive letter prefix from entry names", function () {
+        var cases = {
+          "14:00.log": "14:00.log",
+          "note:todo.txt": "note:todo.txt",
+          "readme:v2/file.txt": "readme:v2/file.txt",
+          "0:bar.txt": "0:bar.txt",
+          "_:foo.txt": "_:foo.txt",
+          "C:/Users/file.txt": "Users/file.txt",
+          "c:\\Users\\file.txt": "Users/file.txt",
+          "D:relative/file.txt": "relative/file.txt",
+          "C:/../../etc/passwd": "etc/passwd",
+          "../../etc/passwd": "etc/passwd",
+          "/abs/path.txt": "abs/path.txt",
+        };
+        Object.keys(cases).forEach(function (input) {
+          var data = archive._normalizeEntryData({ name: input });
+          assert.propertyVal(data, "name", cases[input]);
+        });
+      });
       it("should support special bits on unix", function () {
         if (!win32) {
           var mode = archive._normalizeEntryData({
