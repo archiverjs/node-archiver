@@ -6,16 +6,21 @@ sidebar_label: "Archiver"
 
 ## Archiver Class
 
-```js
-new Archiver(format, options);
-```
-
 ### constructor
 
-##### Parameters
+Choose a named export for the archive format. Each class extends `Archiver` and takes an optional options object.
 
-- `format` - _String_ - The archive format to use.
-- `options` - _Object_
+```js
+import { JsonArchive, TarArchive, ZipArchive } from "archiver";
+
+const zip = new ZipArchive({ zlib: { level: 9 } });
+const tar = new TarArchive({ gzip: true });
+const json = new JsonArchive();
+```
+
+#### Migrating from 7.x
+
+Archiver 8 uses ES modules. Replace `archiver("zip", options)` with `new ZipArchive(options)` and `archiver("tar", options)` with `new TarArchive(options)`. In a CommonJS module, load the constructors with `await import("archiver")` inside an async function.
 
 #### Options
 
@@ -160,34 +165,6 @@ None
 
 ---
 
-### setFormat
-
-```js
-setFormat(format) → {this}
-```
-
-Sets the module format name used for archiving.
-
-##### Parameters
-
-- `format` - _String_ - The name of the format.
-
----
-
-### setModule
-
-```js
-setModule(module) → {this}
-```
-
-Sets the module used for archiving.
-
-##### Parameters
-
-- `module` - _Function_ - The function for archiver to interact with.
-
----
-
 ### symlink
 
 ```js
@@ -260,58 +237,4 @@ The entry data object may contain the following properties:
 
 ## Format Registration
 
-### registerFormat
-
-```js
-registerFormat(format, module);
-```
-
-Registers a format for use with archiver.
-
-##### Parameters
-
-- `format` - _String_ - The name of the format.
-- `module` - _Function_ - The function for archiver to interact with.
-
-#### module
-
-```js
-module(options);
-```
-
-The `module` function should consist of the following:
-
-- a Readable Stream interface that contains the resulting archive data.
-- a `module.prototype.append` function.
-- a `module.prototype.finalize` function.
-
-##### module.prototype.append
-
-```js
-module.prototype.append(source, data, callback) {
-  // source: Buffer or Stream
-  // data: entry (meta)data
-  // callback: called when entry has been added to archive
-  callback(err, data)
-}
-```
-
-##### module.prototype.finalize
-
-```js
-module.prototype.finalize() {}
-```
-
----
-
-### isFormatRegistered
-
-```js
-isRegisteredFormat(format);
-```
-
-Check if the format is already registered.
-
-##### Parameters
-
-- `format` - _String_ - The name of the format.
+Version 8 selects the format through the constructor. The old format registry and the `setFormat` and `setModule` methods are no longer available.
