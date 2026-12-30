@@ -11,14 +11,17 @@ Archiver is available on [npm](https://www.npmjs.com/package/archiver).
 
 ## Examples
 
+### Write a ZIP file
+
+Run this example as an ES module from a directory containing `file1.txt` and a folder named `subdir`.
+
 ```js
-// require modules
-const fs = require("fs");
-const archiver = require("archiver");
+import fs from "node:fs";
+import { ZipArchive } from "archiver";
 
 // create a file to stream archive data to.
-const output = fs.createWriteStream(__dirname + "/example.zip");
-const archive = archiver("zip", {
+const output = fs.createWriteStream("example.zip");
+const archive = new ZipArchive({
   zlib: { level: 9 }, // Sets the compression level.
 });
 
@@ -29,13 +32,6 @@ output.on("close", function () {
   console.log(
     "archiver has been finalized and the output file descriptor has closed.",
   );
-});
-
-// This event is fired when the data source is drained no matter what was the data source.
-// It is not part of this library but rather from the NodeJS Stream API.
-// @see: https://nodejs.org/api/stream.html#stream_event_end
-output.on("end", function () {
-  console.log("Data has been drained");
 });
 
 // good practice to catch warnings (ie stat failures and other non-blocking errors)
@@ -54,10 +50,13 @@ archive.on("error", function (err) {
 });
 
 // pipe archive data to the file
+output.on("error", (err) => {
+  throw err;
+});
 archive.pipe(output);
 
 // append a file from stream
-const file1 = __dirname + "/file1.txt";
+const file1 = "file1.txt";
 archive.append(fs.createReadStream(file1), { name: "file1.txt" });
 
 // append a file from string
@@ -77,9 +76,26 @@ archive.directory("subdir/", "new-subdir");
 archive.directory("subdir/", false);
 
 // append files from a glob pattern
-archive.glob("file*.txt", { cwd: __dirname });
+archive.glob("file*.txt", {}, { prefix: "from-glob" });
 
 // finalize the archive (ie we are done appending files but streams have to finish yet)
 // 'close', 'end' or 'finish' may be fired right after calling this method so register to them beforehand
 archive.finalize();
 ```
+
+### Create a gzip-compressed TAR in memory
+
+For small archives, use Node's `buffer` stream consumer to collect the output in a single `Buffer`. Start reading before finalizing and wait for both promises.
+
+```js
+import { buffer } from "node:stream/consumers";
+import { TarArchive } from "archiver";
+
+const archive = new TarArchive({ gzip: true });
+archive.append("foo", { name: "file-a.txt" });
+archive.append("bar", { name: "file-b.txt" });
+
+const [tgz] = await Promise.all([buffer(archive), archive.finalize()]);
+```
+
+`tgz` contains the complete `.tar.gz` file. For large archives, pipe the output to a writable stream to limit memory use.
